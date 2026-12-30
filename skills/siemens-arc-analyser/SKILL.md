@@ -1,7 +1,7 @@
 ---
 name: siemens-arc-analyser
 description: Use when identifying SINUMERIK ARC archives or STEP 7 projects read-only.
-version: 1.4.0
+version: 1.5.0
 license: MIT
 metadata:
   hermes:
@@ -23,6 +23,27 @@ restore, no execution of extracted content.
   does it call", "which signals does it touch".
 * Recover instruction-level AWL/STL when no Siemens software is available.
 
+## Where the code is
+
+This skill folder holds only instructions. The program is installed in
+`~/.claude/tools/siemens-arc-analyser` (Windows: `%USERPROFILE%\.claude\tools\siemens-arc-analyser`);
+every `src/`, `docs/`, `tools/` and `tests/` path below is relative to it. Set this once per
+shell call, then run the commands from any directory:
+
+```bash
+export PYTHONPATH="$HOME/.claude/tools/siemens-arc-analyser/src"
+```
+
+```powershell
+$env:PYTHONPATH = "$env:USERPROFILE\.claude\tools\siemens-arc-analyser\src"
+```
+
+Always write `--out` (and `--workdir`) to a scratch folder, never into the project.
+
+`.arc` files: `python -m arc_analyser.cli <file.arc>` recognises only generic containers
+(ZIP, TAR, 7z, RAR). SINUMERIK backups that start with `@@MMCIBN` are reported as `unknown`,
+and nothing can be extracted from them yet. Say so instead of guessing at the contents.
+
 ## Classification first
 
 A `.zip`/folder containing `ombstx/`, `sdb/`, `YDBs/`, `XUTILS/`, `s7asrcom/` is a
@@ -33,9 +54,9 @@ SHA-256 of the analyzed copy.
 ## STEP 7 project inventory
 
 ```bash
-PYTHONPATH=src python -m arc_analyser.step7.s7_project <project.zip|dir> --out out/
-PYTHONPATH=src python -m arc_analyser.step7.s7_project <project.zip> --out out/ --block FC67
-PYTHONPATH=src python -m arc_analyser.step7.s7_project <project.zip> --out out/ --report-all --blobs
+python -m arc_analyser.step7.s7_project <project.zip|dir> --out out/
+python -m arc_analyser.step7.s7_project <project.zip|dir> --out out/ --block FC67
+python -m arc_analyser.step7.s7_project <project.zip|dir> --out out/ --report-all --blobs
 ```
 
 Artifacts: `blocks.csv`, `symbols.csv`, `xref.csv`, `callgraph.csv`,
@@ -56,14 +77,27 @@ Rules learned the hard way (evidence in `docs/STEP7_PROJECT_FORMAT.md`):
 6. `XR` `OPTYPE`: 2=I, 3=Q, 4=M, 5=DB access, 12=FC call, 13=FB call; 8/9/14 are
    unresolved and must be reported raw.
 
+7. **Projects with more than one PLC program:** the inventory reads one program at a time
+   (`--folder 00000001` selects another) but merges the symbol and cross-reference tables of
+   all of them, so symbol names and operand footprints can belong to the other program. For
+   such projects take names from the decoded AWL, which uses each program's own symbols.
+
 ## AWL / STL recovery
 
-Route A (symbolic, requires .NET) then Route B (independent cross-check):
+Route A (symbolic) is built and ready; it needs only the installed .NET 10 runtime. Route B
+(independent cross-check) needs an `mc7dis` binary that is **not built** on this machine.
 
 ```bash
-PYTHONPATH=src python -m arc_analyser.step7.s7_dotnet_awl <project.zip> --out out/ --all
-PYTHONPATH=src python -m arc_analyser.step7.s7_awl       <project.zip> --out out/ --awl-all
+python -m arc_analyser.step7.s7_dotnet_awl <project.zip|dir> --out out/ --all --workdir work/
+python -m arc_analyser.step7.s7_awl       <project.zip|dir> --out out/ --awl-all   # route B
 ```
+
+Each PLC program is written to its own folder, `out/<offline folder>_<program>/<LABEL>.awl`
+(for example `00000002_Programme_S7_3/OB1.awl`). The number is the `ombstx/offline` folder that
+the inventory shows; the console line above it names the station and CPU. Never merge these
+folders: programs reuse block numbers. Use a fresh `--workdir` per ZIP, because an earlier
+extraction with the same folder name is reused. Read the console output for blocks that failed
+to decode: they are listed by name and have no file.
 
 On Windows use long (not 8.3) paths and the notes in `docs/AWL_RECOVERY.md`; the wrapper
 handles `dotnet.exe` and the PATH separator. Decoded AWL is symbolic and readable: start from

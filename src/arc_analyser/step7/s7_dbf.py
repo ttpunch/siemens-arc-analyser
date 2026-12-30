@@ -162,8 +162,9 @@ def dbt_members(source, dbf_path: str) -> str:
     if isinstance(source, zipfile.ZipFile):
         candidates = source.namelist()
     else:
-        candidates = [str(p) for p in Path(source).rglob("*.DBT")]
-        candidates += [str(p) for p in Path(source).rglob("*.dbt")]
+        # siblings only, relative to the project root like every other member path
+        folder = Path(source, dbf_path).parent
+        candidates = [p.relative_to(source).as_posix() for p in folder.iterdir() if p.is_file()]
     lowered = {c.lower(): c for c in candidates}
     for ext in (".DBT", ".dbt"):
         hit = lowered.get((base + ext).lower())

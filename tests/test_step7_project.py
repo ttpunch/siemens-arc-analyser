@@ -104,6 +104,39 @@ class ProjectReaderTest(unittest.TestCase):
             block_key("nonsense")
 
 
+class DirectoryInputTest(unittest.TestCase):
+    """An unpacked project must give the same result as the ZIP of it."""
+
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.dir = Path(self.temp.name)
+        with zipfile.ZipFile(write_project_zip(self.dir / "proj.zip")) as z:
+            z.extractall(self.dir / "unpacked")
+
+    def check(self, project: Path) -> None:
+        out = self.dir / "out"
+        self.assertEqual(main([str(project), "--out", str(out), "--report-all", "--blobs"]), 0)
+        with (out / "blocks.csv").open(encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual([r["label"] for r in rows], ["FC67"])
+        self.assertEqual(rows[0]["surface_title"], "HYDROSTATIC SR 1")
+        self.assertEqual(rows[0]["references"], "DB2;DB10;FC103;FB99")
+        self.assertEqual((out / "FC67.mc5").read_bytes(), b"\x80\x0c\xc1\x28")
+
+    def test_project_folder(self) -> None:
+        self.check(self.dir / "unpacked" / "proj")
+
+    def test_parent_of_project_folder(self) -> None:
+        self.check(self.dir / "unpacked")
+
+    def test_lower_case_table_names(self) -> None:
+        folder = self.dir / "unpacked" / "proj" / "ombstx" / "offline" / "00000001"
+        for f in list(folder.iterdir()):
+            f.rename(folder / f.name.lower())
+        self.check(self.dir / "unpacked" / "proj")
+
+
 class DuplicateCopyTest(unittest.TestCase):
     def test_two_ombstx_copies_are_not_double_counted(self) -> None:
         with tempfile.TemporaryDirectory() as td:

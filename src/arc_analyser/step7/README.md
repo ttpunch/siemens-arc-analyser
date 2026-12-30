@@ -26,7 +26,7 @@ hash.
 ## AWL recovery
 
 ```bash
-# route A: symbolic, needs .NET (docs/AWL_RECOVERY.md)
+# route A: symbolic, needs .NET (docs/AWL_RECOVERY.md); one output folder per PLC program
 PYTHONPATH=src python -m arc_analyser.step7.s7_dotnet_awl <project.zip> --out out/ --all
 # route B: linear MC7 disassembly, needs the mc7dis binary
 PYTHONPATH=src python -m arc_analyser.step7.s7_awl <project.zip> --out out/ --awl-all

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import contextlib
 import csv
 import hashlib
 import json
@@ -89,8 +90,9 @@ def _find(source, pattern: str) -> list[str]:
 
 
 def _open(source_path: Path):
+    """Context manager over a ZIP or an unpacked project directory."""
     if source_path.is_dir():
-        return source_path
+        return contextlib.nullcontext(source_path)
     return zipfile.ZipFile(source_path)
 
 
@@ -115,6 +117,7 @@ def load_blocks(source, folder_filter: str = "") -> list[dict]:
     for cat in catalogs:
         folder = cat.rsplit("/", 1)[0]
         sub_path = next(iter(_find(source, re.escape(folder) + r"/SUBBLK\.DBF$")), "")
+        sub_dbt = dbt_members(source, sub_path) if sub_path else ""
         catalog = read_dbf(source, cat)
         parts: dict[str, list[dict]] = collections.defaultdict(list)
         if sub_path:
@@ -165,7 +168,7 @@ def load_blocks(source, folder_filter: str = "") -> list[dict]:
                     "add_len": max((p["add_len"] for p in part_rows), default=0),
                     "total_len": sum(p["total_len"] for p in part_rows),
                     "memo_index": memo_idx,
-                    "subblk_dbt": dbt_members(source, sub_path) if sub_path else "",
+                    "subblk_dbt": sub_dbt,
                 }
             )
     return blocks

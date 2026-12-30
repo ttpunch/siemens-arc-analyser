@@ -12,7 +12,8 @@ recovery path are now included — see
 read-only through the Openness API to explain `IsConsistent = False` — see
 [skills/tia-consistency-diagnosis/SKILL.md](skills/tia-consistency-diagnosis/SKILL.md).
 Proprietary Siemens binary decoding is not implemented **in this repository**; block
-code is decoded with external, separately built decoders (documented, never bundled).
+code is decoded with external decoders; the prebuilt library for one of them is in
+[vendor/](vendor/DotNetSiemensPLCToolBoxLibrary/README.md).
 
 ## Windows setup
 ```powershell
@@ -57,7 +58,8 @@ That yields block inventory (`BAUSTEIN.DBF` is authoritative — never count by 
 the archive), symbolic names and comments, stored block/section titles, the reference
 list per block, a resolved operand footprint, a call graph, and byte-exact code
 payloads. Instruction-level AWL/STL is recoverable with one of two independent
-decoders — symbolic via `DotNetSiemensPLCToolBoxLibrary` (needs a .NET SDK) or linear
+decoders — symbolic via `DotNetSiemensPLCToolBoxLibrary` (built in
+`tools/s7awl`, one output folder per PLC program) or linear
 MC7 disassembly via `rz-libmc7`:
 
 ```bash

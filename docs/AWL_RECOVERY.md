@@ -7,7 +7,8 @@ touches a controller.
   [`DotNetSiemensPLCToolBoxLibrary`](https://github.com/dotnetprojects/DotNetSiemensPLCToolBoxLibrary):
   highest fidelity, because it decodes using the project's own network boundaries and
   interface. Produces Siemens-style source with symbolic operands, block/network
-  titles, FB call parameters and DB instance names. Requires a .NET SDK.
+  titles, FB call parameters and DB instance names. Requires a .NET 10 runtime to run and a
+  .NET 10 SDK to rebuild.
 * **Route B — linear MC7 disassembly** through
   [`rz-libmc7`](https://github.com/rizinorg/rz-libmc7): no .NET needed, absolute
   operands, one statement per line. Use it as the independent second opinion, or when
@@ -16,12 +17,12 @@ touches a controller.
 ## Route A — symbolic export
 
 ```bash
-# one-time: a .NET 8 SDK and a built copy of the library (netstandard2.1)
-dotnet build -c Release -f netstandard2.1    # in DotNetSiemensPLCToolBoxLibrary/LibNoDaveConnectionLibrary
-dotnet build -c Release                      # in tools/s7awl, with -p:S7ToolBoxDll=<built dll> if not vendored
+# one-time, in tools/s7awl; uses the libraries in vendor/, downloads nothing
+dotnet build -c Release
 
+# optional: the wrapper finds dotnet and tools/s7awl/bin itself; set these only to override
 export DOTNET_ROOT=/path/to/dotnet
-export S7AWL_DLL=/path/to/s7awl/bin/Release/net8.0/s7awl.dll
+export S7AWL_DLL=/path/to/s7awl.dll
 
 PYTHONPATH=src python -m arc_analyser.step7.s7_dotnet_awl project.zip --out out/ --all
 PYTHONPATH=src python -m arc_analyser.step7.s7_dotnet_awl project.zip --out out/ --block FC67
@@ -29,6 +30,9 @@ PYTHONPATH=src python -m arc_analyser.step7.s7_dotnet_awl project.zip --out out/
 
 The library opens a project directory, not a ZIP, so the wrapper extracts a
 read-only copy to `--workdir` (default `local_data/s7_work`, gitignored) first.
+
+Each PLC program gets its own folder, `out/<offline folder>_<program>/`, because programs in one
+project reuse block numbers.
 
 Output shape:
 
@@ -77,11 +81,8 @@ for offline block analysis.
 
 ## Windows notes (verified on a real V5 project)
 
-* Build both pieces with a .NET SDK (8 or newer; a newer SDK builds `net8.0` fine, and the
-  .NET 8 runtime must be installed to run it):
-  `dotnet build -c Release -f netstandard2.1` in `LibNoDaveConnectionLibrary`, then
-  `dotnet build -c Release -p:S7ToolBoxDll=<path to the built DLL>` in `tools/s7awl`.
-  `bin/` and `obj/` are gitignored.
+* `tools/s7awl` targets `net10.0`. To use another build of the library, pass
+  `-p:S7ToolBoxDll=<path>` and `-p:SharpZipLibDll=<path>`. `bin/` and `obj/` are gitignored.
 * The Python wrapper now picks `dotnet.exe`, uses `os.pathsep`, and resolves the project to a long
   absolute path. If you call `s7awl.dll` directly, pass a **long** Windows path: with an 8.3 short
   path (`C:\Users\NAME~1\...`) it reports `folders: 0`, `S7 programs: 0` and exports nothing.

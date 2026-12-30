@@ -12,16 +12,23 @@ using DotNetSiemensPLCToolBoxLibrary.Projectfiles;
 // DotNetSiemensPLCToolBoxLibrary. Never writes to the project, never connects.
 //
 //   s7awl <project.s7p|project-folder> [--list] [--block FC67] [--out DIR] [--all]
+//
+// Each PLC program gets its own sub-folder of --out, named <offline folder>_<program>,
+// because programs in one project reuse block numbers (every CPU has an OB1).
 internal static class Program
 {
     private static int Main(string[] args)
     {
+        // The library reads Windows-1252 tables; .NET has no such code page by default.
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         if (args.Length == 0)
         {
             Console.Error.WriteLine("usage: s7awl <project.s7p|folder> [--list] [--block FC67] [--out DIR] [--all]");
             return 2;
         }
-        string path = args[0];
+        // The library finds no programs when the path uses forward slashes.
+        string path = Path.GetFullPath(args[0]);
         bool list = args.Contains("--list");
         bool all = args.Contains("--all");
         string block = ArgValue(args, "--block");
@@ -53,7 +60,8 @@ internal static class Program
             var folder = pf.BlocksOfflineFolder;
             if (folder == null) continue;
             var infos = folder.BlockInfos ?? new List<ProjectBlockInfo>();
-            Console.WriteLine($"  program '{pf.Name}': {infos.Count} blocks");
+            string progDir = ProgramDir(pf, folder);
+            Console.WriteLine($"  program '{pf.StructuredFolderName}': {infos.Count} blocks -> {progDir}");
             if (probe && infos.Count > 0)
             {
                 var t = infos[0].GetType();
@@ -89,8 +97,9 @@ internal static class Program
                     }
                     if (!string.IsNullOrEmpty(outDir))
                     {
-                        Directory.CreateDirectory(outDir);
-                        string f = Path.Combine(outDir, $"{label}.awl");
+                        string dir = Path.Combine(outDir, progDir);
+                        Directory.CreateDirectory(dir);
+                        string f = Path.Combine(dir, $"{label}.awl");
                         File.WriteAllText(f, src);
                         written++;
                         Console.WriteLine($"    wrote {f} ({src.Split('\n').Length} lines)");
@@ -109,6 +118,16 @@ internal static class Program
         }
         Console.WriteLine($"exported : {written} file(s)");
         return 0;
+    }
+
+    // "00000002_Programme_S7_3": the number is the ombstx/offline folder, so it is unique
+    // within a project and matches the folder shown by s7_project.py.
+    private static string ProgramDir(S7ProgrammFolder pf, BlocksOfflineFolder folder)
+    {
+        string number = Path.GetFileName((folder.Folder ?? "").TrimEnd('\\', '/'));
+        string name = string.Join("_", new string((pf.Name ?? "").Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return $"{number}_{name}".Trim('_');
     }
 
     private static bool Matches(string a, string b)

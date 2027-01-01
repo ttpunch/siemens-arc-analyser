@@ -57,8 +57,11 @@ no source (expected).
 ## Route B — mc7dis
 
 ```bash
-cd rz-libmc7 && cc -O2 -I include -I src mc7dis.c src/simatic.c -o mc7dis   # mc7dis.c lives here
-export MC7DIS=$(pwd)/mc7dis
+# mc7dis.c is in this repository; the decoder it calls comes from rz-libmc7
+git clone https://github.com/rizinorg/rz-libmc7.git
+cp src/arc_analyser/step7/mc7dis.c rz-libmc7/
+cd rz-libmc7 && cc -O2 -I include -I src mc7dis.c src/simatic.c -o mc7dis
+export MC7DIS=$(pwd)/mc7dis && cd ..
 
 PYTHONPATH=src python -m arc_analyser.step7.s7_project project.zip --out out/ --blobs
 PYTHONPATH=src python -m arc_analyser.step7.s7_awl project.zip --out out/ --awl-all

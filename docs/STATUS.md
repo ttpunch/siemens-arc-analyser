@@ -618,3 +618,12 @@ machine data is required and no project content is committed. No controller was
 contacted, nothing was extracted into the repository, and no proprietary decoder is
 bundled.
 
+
+## Route B decoder start-up fixed - 2027-01-01
+
+* `s7_awl` stopped with `No module named 's7_dbf'` when run as documented, because of an
+  unused absolute import. The import is removed.
+* `mc7dis` in the current folder was found but then failed to start, because its bare name
+  was looked up on `PATH`. The path is now absolute, and `PATH` is searched as a fallback.
+* Checked on Linux with `mc7dis` built from rz-libmc7 `111b189`, on the synthetic FC67
+  project only. Not checked on Windows or on a real project in this change.

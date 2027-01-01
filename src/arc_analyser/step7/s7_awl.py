@@ -1,7 +1,7 @@
 """Decode a STEP 7 block's compiled MC7 payload into annotated AWL/STL.
 
 Uses the ``mc7dis`` CLI built from rizinorg/rz-libmc7 (see
-``references/local-tools.md`` for the build command). The decoder supplies the
+``docs/AWL_RECOVERY.md`` for the build command). The decoder supplies the
 instruction stream; the project's own symbol table supplies names and comments,
 so every annotation traces back to the project files.
 
@@ -24,11 +24,11 @@ import collections
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from s7_dbf import clean  # noqa: E402
 from .s7_project import (  # noqa: E402
     _open,
     block_key,
@@ -58,8 +58,10 @@ def find_mc7dis(explicit: str = "") -> Path | None:
         return p if p.exists() else None
     for p in DEFAULT_MC7DIS:
         if p.exists():
-            return p
-    return None
+            # absolute, because subprocess looks up a bare name on PATH, not in this folder
+            return p.resolve()
+    found = shutil.which("mc7dis")
+    return Path(found) if found else None
 
 
 def disassemble(mc7dis: Path, blob: Path) -> list[tuple[int, str]]:
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             "mc7dis not found. Build it first:\n"
             "  cd rz-libmc7 && "
             "cc -O2 -I include -I src mc7dis.c src/simatic.c -o mc7dis\n"
-            "(see references/local-tools.md)"
+            "(mc7dis.c is in src/arc_analyser/step7; see docs/AWL_RECOVERY.md)"
         )
 
     out = args.out
